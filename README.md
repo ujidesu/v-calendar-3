@@ -311,8 +311,8 @@ the CSS import; the Vue component API remains compatible.
 ## Development
 
 ```sh
-git clone https://github.com/BEJIbXEOP/v-calendar.git
-cd v-calendar
+git clone https://github.com/ujidesu/v-calendar-3.git
+cd v-calendar-3
 npm install
 ```
 

@@ -10,7 +10,7 @@ function nav() {
       items: [
         {
           text: 'Changelog',
-          link: 'https://github.com/nathanreyes/v-calendar/blob/v3/CHANGELOG.md',
+          link: 'https://github.com/ujidesu/v-calendar-3/blob/main/CHANGELOG.md',
         },
         { text: '2.0', link: 'https://v2--vcalendar.netlify.app/' },
       ],
@@ -168,7 +168,7 @@ export default defineConfig({
   themeConfig: {
     nav: nav(),
     socialLinks: [
-      { icon: 'github', link: 'https://github.com/nathanreyes/v-calendar' },
+      { icon: 'github', link: 'https://github.com/ujidesu/v-calendar-3' },
     ],
     outline: [2, 3],
     sidebar: sidebar(),

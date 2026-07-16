@@ -1,3 +1,9 @@
+## 1.2.1 (`v-calendar-3`)
+
+### Maintenance
+
+* Update package and documentation links to the current GitHub repository.
+
 ## 1.2.0 (`v-calendar-3`)
 
 ### Breaking Changes

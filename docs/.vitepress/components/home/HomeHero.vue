@@ -26,7 +26,7 @@
           />
         </a>
         <BaseLinkButton
-          href="https://github.com/nathanreyes/v-calendar"
+          href="https://github.com/ujidesu/v-calendar-3"
           icon="IconExternalLink"
           >View on GitHub</BaseLinkButton
         >

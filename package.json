@@ -1,12 +1,12 @@
 {
   "name": "v-calendar-3",
   "type": "module",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "A calendar and date picker plugin for Vue 3.",
   "author": "ujidesu",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/BEJIbXEOP/v-calendar.git"
+    "url": "git+https://github.com/ujidesu/v-calendar-3.git"
   },
   "homepage": "https://vcalendar.io",
   "main": "dist/cjs/index.js",
