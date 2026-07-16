@@ -1,3 +1,9 @@
+## 1.2.2 (`v-calendar-3`)
+
+### Maintenance
+
+* Build distribution artifacts automatically before creating the npm package.
+
 ## 1.2.1 (`v-calendar-3`)
 
 ### Maintenance

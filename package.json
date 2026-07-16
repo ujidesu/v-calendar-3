@@ -1,7 +1,7 @@
 {
   "name": "v-calendar-3",
   "type": "module",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "A calendar and date picker plugin for Vue 3.",
   "author": "ujidesu",
   "repository": {
@@ -53,6 +53,7 @@
   },
   "scripts": {
     "build": "tsx build/build.ts",
+    "prepack": "npm run build",
     "build:docs": "cd docs && yarn build",
     "build:all": "yarn build && yarn build:docs",
     "dev": "vite --host 127.0.0.1",

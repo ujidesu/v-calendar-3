@@ -21,11 +21,11 @@ Current version: `1.2.0`
 
 ## Requirements
 
-| Dependency | Supported version |
-| --- | --- |
-| Vue | `^3.5.16` |
-| `@popperjs/core` | `^2.11.8` |
-| Node.js for development | `^20.19.0 || >=22.12.0` |
+| Dependency | Supported version                |
+| --- |----------------------------------|
+| Vue | `^3.5.16`                        |
+| `@popperjs/core` | `^2.11.8`                        |
+| Node.js for development | `^20.19.0` \|\| `>=22.12.0` |
 
 ## Installation
 
