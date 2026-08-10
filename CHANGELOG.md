@@ -1,3 +1,11 @@
+## 1.2.3 (`v-calendar-3`)
+
+### Bug Fixes
+
+* Allow leading and trailing dates from adjacent months to receive pointer
+  interaction while preserving their muted appearance and existing disabled-date
+  restrictions.
+
 ## 1.2.2 (`v-calendar-3`)
 
 ### Maintenance

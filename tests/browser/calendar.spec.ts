@@ -82,6 +82,20 @@ test('displays dates from adjacent months in every monthly pane', async ({
   ).toHaveCSS('opacity', '0.6');
 });
 
+test('selects an adjacent month date without moving the visible page', async ({
+  page,
+}) => {
+  const calendar = page.locator('#interaction-calendar');
+  const adjacentDate = calendar.locator('.id-2023-12-31 .vc-day-content');
+
+  await expect(adjacentDate).toHaveCSS('opacity', '0.6');
+  await expect(adjacentDate).toHaveAttribute('tabindex', '-1');
+  await adjacentDate.click();
+
+  await expect(page.locator('#selected-date')).toHaveText('2023-12-31');
+  await expect(calendar.locator('.vc-title')).toHaveText('January 2024');
+});
+
 test('supports a real touch tap in WebKit', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'webkit-touch');
   const day = page.locator(

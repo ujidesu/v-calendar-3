@@ -1,4 +1,5 @@
 import Calendar from '@/components/Calendar/Calendar.vue';
+import type { CalendarDay } from '@/utils/page';
 import { mount } from '@vue/test-utils';
 import { describe, expect, it } from 'vitest';
 import { testNavigationMethods, testNavigationProps } from './navigation';
@@ -129,6 +130,60 @@ describe('Calendar', () => {
       expect(previousMonthDay.get('.vc-day-content').text()).toBe('30');
       expect(nextMonthDay.classes()).toContain('in-next-month');
       expect(nextMonthDay.get('.vc-day-content').text()).toBe('1');
+    });
+
+    it('emits clicks for adjacent dates without moving the visible page', async () => {
+      const wrapper = mount(Calendar, {
+        props: {
+          initialPage: { year: 2024, month: 10 },
+          firstDayOfWeek: 2,
+          trimWeeks: true,
+          transition: 'none',
+        },
+      });
+      const previousMonthContent = wrapper.get(
+        '.vc-day.id-2024-09-30 .vc-day-content',
+      );
+      const nextMonthContent = wrapper.get(
+        '.vc-day.id-2024-11-01 .vc-day-content',
+      );
+
+      expect(previousMonthContent.classes()).not.toContain('vc-disabled');
+      expect(previousMonthContent.attributes('tabindex')).toBe('-1');
+
+      await previousMonthContent.trigger('click');
+      await nextMonthContent.trigger('click');
+
+      expect(
+        wrapper.emitted('dayclick')?.map(([day]) => (day as CalendarDay).id),
+      ).toEqual(['2024-09-30', '2024-11-01']);
+      expect(wrapper.get('.vc-title').text()).toBe('October 2024');
+    });
+
+    it('emits clicks from both copies of a date in a multi-pane layout', async () => {
+      const wrapper = mount(Calendar, {
+        props: {
+          rows: 2,
+          initialPage: { year: 2024, month: 1 },
+          transition: 'none',
+        },
+      });
+      const panes = wrapper.findAll('.vc-pane');
+
+      await panes[0]
+        .get('.vc-day.id-2024-02-01 .vc-day-content')
+        .trigger('click');
+      await panes[1]
+        .get('.vc-day.id-2024-02-01 .vc-day-content')
+        .trigger('click');
+
+      expect(
+        wrapper.emitted('dayclick')?.map(([day]) => (day as CalendarDay).id),
+      ).toEqual(['2024-02-01', '2024-02-01']);
+      expect(panes.map(pane => pane.get('.vc-title').text())).toEqual([
+        'January 2024',
+        'February 2024',
+      ]);
     });
   });
 });

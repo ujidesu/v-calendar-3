@@ -248,10 +248,6 @@ export default defineComponent({
   z-index: 1;
 }
 
-.vc-monthly .is-not-in-month * {
-  pointer-events: none;
-}
-
 .vc-monthly .is-not-in-month .vc-day-content {
   opacity: var(--vc-day-content-outside-month-opacity);
 }

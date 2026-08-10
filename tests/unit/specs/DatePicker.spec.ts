@@ -51,6 +51,22 @@ describe('DatePicker', () => {
       expectValueEmitted(dp, date);
     });
 
+    it(':value - selects an adjacent month date without moving the visible page', async () => {
+      const date = new Date(2023, 11, 31);
+      const dp = mountDp({
+        props: {
+          modelValue: null,
+          initialPage: { year: 2024, month: 1 },
+          transition: 'none',
+        },
+      });
+
+      await dp.get(getDayContentClass(dp.vm, date)).trigger('click');
+
+      expectValueEmitted(dp, date);
+      expect(dp.get('.vc-title').text()).toBe('January 2024');
+    });
+
     it(':value - updates model value on time select', async () => {
       const date = new Date(2023, 0, 15);
       const newDate = new Date(date);
@@ -194,6 +210,24 @@ describe('DatePicker', () => {
       });
       const day = dp.get(getDayContentClass(dp.vm, new Date(2023, 0, 11)));
       await day.trigger('click');
+      expectNoValueEmitted(dp);
+    });
+
+    it(':min-date - keeps an adjacent month date non-selectable', async () => {
+      const dp = mountDp({
+        props: {
+          modelValue: null,
+          initialPage: { year: 2024, month: 1 },
+          minDate: new Date(2024, 0, 1),
+        },
+      });
+      const day = dp.get(getDayContentClass(dp.vm, new Date(2023, 11, 31)));
+
+      expect(day.classes()).toContain('vc-disabled');
+      expect(day.attributes('aria-disabled')).toBe('true');
+
+      await day.trigger('click');
+
       expectNoValueEmitted(dp);
     });
 
