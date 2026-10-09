@@ -1,8 +1,105 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/tests/browser/');
   await expect(page.locator('#interaction-calendar')).toBeVisible();
+});
+
+test('opens range panes at selected months and follows a replacement value on reopening', async ({
+  page,
+  isMobile,
+}) => {
+  const activate = (locator: Locator) =>
+    isMobile ? locator.tap() : locator.click();
+  const trigger = page.locator('#range-opening-trigger');
+  const calendar = page.locator('#range-opening-calendar');
+  await expect(trigger).toHaveText('07.09.26 ~ 03.12.27');
+  await activate(trigger);
+  await expect(calendar).toBeVisible();
+  await expect(calendar.locator('.vc-title')).toHaveText([
+    'September 2026',
+    'December 2027',
+  ]);
+  await expect(
+    page.locator('.vc-popover-content').filter({ has: calendar }),
+  ).not.toHaveClass(/enter-active/);
+
+  await activate(calendar.locator('.vc-pane').nth(1).locator('.vc-next'));
+  await expect(calendar.locator('.vc-title').nth(1)).toHaveText('January 2028');
+  await activate(page.locator('#outside'));
+  await expect(calendar).toHaveCount(0);
+  await activate(trigger);
+  await expect(calendar.locator('.vc-title')).toHaveText([
+    'September 2026',
+    'December 2027',
+  ]);
+
+  await activate(page.locator('#replace-opening-range'));
+  await expect(calendar).toHaveCount(0);
+  await activate(trigger);
+  await expect(calendar.locator('.vc-title')).toHaveText([
+    'June 2028',
+    'March 2029',
+  ]);
+});
+
+for (const input of ['bound', 'native']) {
+  test(`moves the right pane when the ${input} input updates the range end`, async ({
+    page,
+    isMobile,
+  }) => {
+    const trigger = page.locator('#range-opening-trigger');
+    if (isMobile) await trigger.tap();
+    else await trigger.click();
+    const calendar = page.locator('#range-opening-calendar');
+    await expect(calendar.locator('.vc-title')).toHaveText([
+      'September 2026',
+      'December 2027',
+    ]);
+
+    await page
+      .locator(
+        input === 'bound' ? '#range-end-input' : '#range-native-end-input',
+      )
+      .fill(input === 'bound' ? '2028-03-15' : '15.03.28');
+
+    await expect(calendar.locator('.vc-title')).toHaveText([
+      'September 2026',
+      'March 2028',
+    ]);
+    await expect(trigger).toHaveText('07.09.26 ~ 15.03.28');
+    await expect(
+      calendar.locator('.in-month.id-2028-03-15 .vc-highlight-bg-solid'),
+    ).toBeVisible();
+  });
+}
+
+test('moves the right pane from October to December when a combined input edits only the end month', async ({
+  page,
+}) => {
+  const input = page.locator('#combined-range-input');
+  const calendar = page.locator('#combined-range-calendar');
+  await expect(input).toHaveValue('07.09.26 ~ 30.10.26');
+  await input.focus();
+  await expect(calendar.locator('.vc-title').nth(1)).toHaveText(
+    /октябрь 2026/i,
+  );
+
+  await input.evaluate((element: HTMLInputElement) =>
+    element.setSelectionRange(14, 16),
+  );
+  await input.pressSequentially('12');
+
+  await expect(input).toHaveValue('07.09.26 ~ 30.12.26');
+  await expect(calendar.locator('.vc-title').nth(0)).toHaveText(
+    /сентябрь 2026/i,
+  );
+  await expect(calendar.locator('.vc-title').nth(1)).toHaveText(
+    /декабрь 2026/i,
+  );
+  await expect(
+    calendar.locator('.in-month.id-2026-12-30 .vc-highlight-bg-solid'),
+  ).toBeVisible();
 });
 
 test('supports pointer and keyboard date selection', async ({ page }) => {

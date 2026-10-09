@@ -17,7 +17,12 @@ import Calendar from '../components/Calendar/Calendar.vue';
 import Popover from '../components/Popover/Popover.vue';
 import { getDefault } from '../utils/defaults';
 import type { AttributeConfig } from '../utils/attribute';
-import { type CalendarDay, getPageAddressForDate } from '../utils/page';
+import {
+  type CalendarDay,
+  addPages,
+  getPageAddressForDate,
+  pageIsAfterPage,
+} from '../utils/page';
 import {
   defaultsDeep,
   isArray,
@@ -523,7 +528,8 @@ export function createDatePicker(
 
     // 3. Assignment
     const valueRef = dragging ? dragValue : dateValue;
-    const notify = !valuesAreEqual(valueRef.value, normalizedValue);
+    const previousValue = valueRef.value;
+    const notify = !valuesAreEqual(previousValue, normalizedValue);
     valueRef.value = normalizedValue;
     // Clear drag value if needed
     if (!dragging) dragValue.value = null;
@@ -548,7 +554,10 @@ export function createDatePicker(
 
     // 7. Move to range target if needed
     if (mValue) {
-      nextTick(() => moveToValue(targetPriority ?? 'start'));
+      nextTick(() => {
+        if (targetPriority != null) moveToValue(targetPriority);
+        else if (!moveToChangedRange(previousValue)) moveToValue('start');
+      });
     }
 
     return denormalizedValue;
@@ -643,6 +652,7 @@ export function createDatePicker(
   }
 
   function onPopoverBeforeShow(el: HTMLElement) {
+    nextTick(() => moveToSelectedRange());
     emit('popover-will-show', el);
   }
 
@@ -785,9 +795,63 @@ export function createDatePicker(
     return calendarRef.value.move(page, { position, ...opts });
   }
 
+  async function moveToSelectedRange() {
+    const calendar = calendarRef.value;
+    const value = dateValue.value;
+    if (
+      !isRange.value ||
+      !calendar?.isPeriodLayout ||
+      !calendar.isMonthly ||
+      !hasRangeValue(value)
+    )
+      return;
+
+    const start = getPageAddressForDate(value.start, 'monthly', locale.value);
+    const end = getPageAddressForDate(value.end, 'monthly', locale.value);
+    // Period panes must stay ordered. A same-month range belongs in the first
+    // pane; moving the second there would push the start into the previous month.
+    const last = pageIsAfterPage(end, start)
+      ? end
+      : addPages(start, 1, 'monthly', locale.value);
+    await calendar.move(start, { position: 1, transition: 'none' });
+    await calendar.move(last, { position: 2, transition: 'none' });
+  }
+
+  function moveToChangedRange(previous: Date | SimpleDateRange | null) {
+    const value = dateValue.value;
+    if (
+      !isRange.value ||
+      !calendarRef.value?.isPeriodLayout ||
+      !calendarRef.value.isMonthly ||
+      !hasRangeValue(value)
+    )
+      return false;
+
+    if (!hasRangeValue(previous)) {
+      moveToSelectedRange();
+      return true;
+    }
+    // Combined inputs submit both endpoints without a target. Compare the dates;
+    // defaulting to "start" quietly sends every end-date edit to the wrong pane.
+    const startChanged = !valuesAreEqual(previous.start, value.start);
+    const endChanged = !valuesAreEqual(previous.end, value.end);
+    if (startChanged && endChanged) moveToSelectedRange();
+    else if (startChanged) moveToValue('start');
+    else if (endChanged) moveToValue('end');
+    return true;
+  }
+
   // #endregion Methods
 
   // #region Watch
+
+  watch(
+    calendarRef,
+    calendar => {
+      if (calendar && !props.initialPage) moveToSelectedRange();
+    },
+    { flush: 'post' },
+  );
 
   watch(
     () => props.isRange,
@@ -817,11 +881,14 @@ export function createDatePicker(
     () => props.modelValue,
     val => {
       if (!watchValue) return;
+      const previous = dateValue.value;
       forceUpdateValue(val, {
         formatInput: true,
         hidePopover: false,
       });
+      moveToChangedRange(previous);
     },
+    { deep: true },
   );
 
   watch(

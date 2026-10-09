@@ -56,6 +56,82 @@
       transition="none"
     />
     <output id="selected-range">{{ selectedRangeLabel }}</output>
+    <DatePicker
+      id="range-opening-calendar"
+      v-model.range="openingRange"
+      :rows="2"
+      :masks="{ input: 'DD.MM.YY' }"
+      :input-debounce="0"
+      :popover="{ visibility: 'click', hideDelay: 0 }"
+      style="
+        --vc-pane-min-width: 180px;
+        --vc-pane-max-width: 180px;
+        --vc-weeks-min-width: 180px;
+      "
+    >
+      <template #default="{ inputValue, inputEvents }">
+        <button
+          id="range-opening-trigger"
+          type="button"
+          v-on="inputEvents.start"
+        >
+          {{ inputValue.start }} ~ {{ inputValue.end }}
+        </button>
+        <input
+          id="range-native-end-input"
+          :value="inputValue.end"
+          v-on="inputEvents.end"
+        />
+      </template>
+      <template #footer>
+        <input
+          id="range-end-input"
+          type="date"
+          :value="openingRangeEndInput"
+          @input="updateOpeningRangeEnd"
+        />
+      </template>
+    </DatePicker>
+    <button
+      id="replace-opening-range"
+      @click="
+        openingRange = {
+          start: new Date(2028, 5, 10),
+          end: new Date(2029, 2, 20),
+        }
+      "
+    >
+      Replace range
+    </button>
+    <DatePicker
+      id="combined-range-calendar"
+      ref="combinedDatePicker"
+      v-model.range="combinedRange"
+      :rows="2"
+      :initial-page="initialPage"
+      :masks="{ input: 'DD.MM.YY' }"
+      :popover="{ visibility: 'focus', teleport: true }"
+      rules="auto"
+      locale="ru-RU"
+      style="
+        --vc-pane-min-width: 180px;
+        --vc-pane-max-width: 180px;
+        --vc-weeks-min-width: 180px;
+      "
+    >
+      <template #default="{ inputValue, inputEvents }">
+        <input
+          id="combined-range-input"
+          :value="`${inputValue.start} ~ ${inputValue.end}`"
+          @input="updateCombinedRange"
+          v-on="{
+            keyup: inputEvents.start.keyup,
+            focusin: inputEvents.start.focusin,
+            focusout: inputEvents.start.focusout,
+          }"
+        />
+      </template>
+    </DatePicker>
     <Calendar
       id="animated-period-calendar"
       ref="animatedCalendar"
@@ -151,6 +227,45 @@ const initialPage = { year: 2024, month: 1 };
 const selectedDate = ref<Date | null>(null);
 const styledDate = ref<Date | null>(new Date(2024, 0, 15, 12));
 const selectedRange = ref<{ start: Date; end: Date } | null>(null);
+const openingRange = ref({
+  start: new Date(2026, 8, 7),
+  end: new Date(2027, 11, 3),
+});
+const combinedDatePicker = ref<InstanceType<typeof DatePicker>>();
+const combinedRange = ref({
+  start: new Date(2026, 8, 7),
+  end: new Date(2026, 9, 30),
+});
+function updateCombinedRange(event: Event) {
+  const input = event.currentTarget as HTMLInputElement;
+  const digits = input.value.replace(/\D/g, '').slice(0, 12);
+  if (digits.length !== 12) return;
+  const format = (value: string) =>
+    `${value.slice(0, 2)}.${value.slice(2, 4)}.${value.slice(4, 6)}`;
+  void combinedDatePicker.value?.updateValue(
+    {
+      start: format(digits.slice(0, 6)),
+      end: format(digits.slice(6)),
+    },
+    {
+      config: { type: 'string', mask: 'DD.MM.YY' },
+      patch: 'date',
+      formatInput: true,
+      hidePopover: false,
+      moveToValue: true,
+    },
+  );
+}
+const openingRangeEndInput = computed(() => {
+  const date = openingRange.value.end;
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+});
+function updateOpeningRangeEnd(event: Event) {
+  const input = event.target as HTMLInputElement;
+  if (!input.value) return;
+  const [year, month, day] = input.value.split('-').map(Number);
+  openingRange.value.end = new Date(year, month - 1, day);
+}
 const selectedRangeLabel = computed(() => {
   if (!selectedRange.value) return '';
   return [selectedRange.value.start, selectedRange.value.end]

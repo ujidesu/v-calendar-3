@@ -1,5 +1,6 @@
 import TimePicker from '@/components/DatePicker/TimePicker.vue';
 import { describe, expect, it } from 'vitest';
+import { nextTick, reactive } from 'vue';
 import { testNavigationMethods, testNavigationProps } from './navigation';
 import { testCalendarSlots, testDatePickerSlots } from './slots';
 import {
@@ -16,6 +17,100 @@ describe('DatePicker', () => {
   describe(':props', async () => {
     testNavigationProps((ctx: any) => mountDp(ctx));
 
+    it('opens independent panes at the selected range endpoints', async () => {
+      const dp = mountDp({
+        props: {
+          rows: 2,
+          modelValue: {
+            start: new Date(2026, 8, 7),
+            end: new Date(2027, 11, 3),
+          },
+          modelModifiers: { range: true },
+        },
+      });
+      await nextTick();
+      await nextTick();
+
+      expect(dp.findAll('.vc-title').map(title => title.text())).toEqual([
+        'September 2026',
+        'December 2027',
+      ]);
+      expectNoValueEmitted(dp);
+    });
+
+    it('keeps adjacent panes when both range endpoints share a month', async () => {
+      const dp = mountDp({
+        props: {
+          rows: 2,
+          modelValue: {
+            start: new Date(2026, 8, 7),
+            end: new Date(2026, 8, 20),
+          },
+          modelModifiers: { range: true },
+        },
+      });
+      await nextTick();
+      await nextTick();
+
+      expect(dp.findAll('.vc-title').map(title => title.text())).toEqual([
+        'September 2026',
+        'October 2026',
+      ]);
+    });
+
+    it('moves only the right pane when the bound range end changes', async () => {
+      const start = new Date(2026, 8, 7);
+      const dp = mountDp({
+        props: {
+          rows: 2,
+          modelValue: { start, end: new Date(2027, 11, 3) },
+          modelModifiers: { range: true },
+          transition: 'none',
+        },
+      });
+      await nextTick();
+      await nextTick();
+      await dp.vm.move({ year: 2026, month: 8 }, { position: 1 });
+
+      await dp.setProps({
+        modelValue: { start, end: new Date(2028, 2, 15) },
+      });
+      await nextTick();
+
+      expect(dp.findAll('.vc-title').map(title => title.text())).toEqual([
+        'August 2026',
+        'March 2028',
+      ]);
+      expectValueEmitted(dp, { start, end: new Date(2028, 2, 15) });
+    });
+
+    it('follows an end date updated in place by an external input', async () => {
+      const range = reactive({
+        start: new Date(2026, 8, 7),
+        end: new Date(2027, 11, 3),
+      });
+      const dp = mountDp({
+        props: {
+          rows: 2,
+          modelValue: range,
+          modelModifiers: { range: true },
+          transition: 'none',
+        },
+      });
+      await nextTick();
+      await nextTick();
+
+      range.end = new Date(2028, 2, 15);
+      await nextTick();
+      await nextTick();
+
+      expect(dp.findAll('.vc-title').map(title => title.text())).toEqual([
+        'September 2026',
+        'March 2028',
+      ]);
+      expectValueEmitted(dp, range);
+    });
+
     it('moves to the range end in the second pane without moving the first', async () => {
       const dp = mountDp({
         props: {
@@ -29,10 +124,46 @@ describe('DatePicker', () => {
           transition: 'none',
         },
       });
+      expect(dp.findAll('.vc-title').map(title => title.text())).toEqual([
+        'January 2024',
+        'February 2024',
+      ]);
       await dp.vm.moveToValue('end');
       expect(dp.findAll('.vc-title').map(title => title.text())).toEqual([
         'January 2024',
         'December 2024',
+      ]);
+    });
+
+    it('infers the changed endpoint when a combined input requests navigation', async () => {
+      const start = new Date(2026, 8, 7);
+      const dp = mountDp({
+        props: {
+          rows: 2,
+          modelValue: { start, end: new Date(2026, 9, 30) },
+          modelModifiers: { range: true },
+          transition: 'none',
+        },
+      });
+      await nextTick();
+      await nextTick();
+      await dp.vm.updateValue(
+        { start: '07.09.26', end: '30.12.26' },
+        {
+          config: { type: 'string', mask: 'DD.MM.YY' },
+          patch: 'date',
+          formatInput: true,
+          hidePopover: false,
+          moveToValue: true,
+        },
+      );
+      await nextTick();
+      await nextTick();
+
+      expect(dp.vm.dateParts[1]?.month).toBe(12);
+      expect(dp.findAll('.vc-title').map(title => title.text())).toEqual([
+        'September 2026',
+        'December 2026',
       ]);
     });
 
