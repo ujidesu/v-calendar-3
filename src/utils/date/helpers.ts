@@ -10,8 +10,6 @@ import {
 } from '../helpers';
 import {
   addDays,
-  addMonths,
-  addYears,
   getISOWeek,
   getWeek,
   getWeeksInMonth,
@@ -19,7 +17,7 @@ import {
 import { fromZonedTime, toZonedTime } from 'date-fns-tz';
 import { type LocaleConfig, default as Locale } from '../locale';
 
-export { addDays, addMonths, addYears };
+export { addDays, addMonths, addYears } from 'date-fns';
 export { DateRepeat } from './repeat';
 
 // #region Types

@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { rollup } from 'rollup';
 import dts from 'rollup-plugin-dts';
-import { type BuildFormat } from './configs/vite.common';
+import { type BuildFormat } from './configs/vite.common.ts';
 
 const formats: BuildFormat[] = ['es', 'mjs', 'cjs', 'iife'];
 

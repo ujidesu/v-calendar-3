@@ -1,6 +1,6 @@
 /// <reference types="vitest" />
 import { defineConfig } from 'vite';
-import { createViteConfig } from './build/configs/vite.common';
+import { createViteConfig } from './build/configs/vite.common.ts';
 
 export default defineConfig({
   ...createViteConfig('es'),

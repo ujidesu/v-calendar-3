@@ -1,11 +1,11 @@
 import _has from 'lodash/has';
 import _isDate from 'lodash/isDate';
-import isFunction from 'lodash/isFunction';
 import isString from 'lodash/isString';
 import _some from 'lodash/some';
 import type { ComponentPublicInstance } from 'vue';
 
-export { isFunction, isString };
+export { default as isFunction } from 'lodash/isFunction';
+export { default as isString } from 'lodash/isString';
 export { default as isBoolean } from 'lodash/isBoolean';
 export { default as isNumber } from 'lodash/isNumber';
 export { default as isUndefined } from 'lodash/isUndefined';
