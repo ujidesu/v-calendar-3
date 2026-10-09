@@ -1,7 +1,7 @@
 {
   "name": "v-calendar-3",
   "type": "module",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "description": "A calendar and date picker plugin for Vue 3.",
   "author": "ujidesu",
   "repository": {
