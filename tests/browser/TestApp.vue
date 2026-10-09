@@ -48,6 +48,23 @@
         --vc-header-padding: 0 10px;
       "
     />
+    <DatePicker
+      id="range-period-calendar"
+      v-model.range="selectedRange"
+      :rows="2"
+      :initial-page="initialPage"
+      transition="none"
+    />
+    <output id="selected-range">{{ selectedRangeLabel }}</output>
+    <Calendar
+      id="animated-period-calendar"
+      ref="animatedCalendar"
+      :rows="2"
+      :initial-page="initialPage"
+      transition="slide-h"
+    />
+    <button id="move-both-panes" @click="moveBothPanes">Move both panes</button>
+    <output id="moves-complete">{{ movesComplete }}</output>
 
     <Calendar id="explicit-light" :is-dark="false" />
     <Calendar id="explicit-dark" :is-dark="true" />
@@ -133,6 +150,25 @@ import { popoverDirective as vPopover } from '../../src/utils/popovers';
 const initialPage = { year: 2024, month: 1 };
 const selectedDate = ref<Date | null>(null);
 const styledDate = ref<Date | null>(new Date(2024, 0, 15, 12));
+const selectedRange = ref<{ start: Date; end: Date } | null>(null);
+const selectedRangeLabel = computed(() => {
+  if (!selectedRange.value) return '';
+  return [selectedRange.value.start, selectedRange.value.end]
+    .map(
+      date =>
+        `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`,
+    )
+    .join(' / ');
+});
+const animatedCalendar = ref<InstanceType<typeof Calendar>>();
+const movesComplete = ref(false);
+async function moveBothPanes() {
+  await Promise.all([
+    animatedCalendar.value!.moveBy(1, { position: 1 }),
+    animatedCalendar.value!.moveBy(1, { position: 2 }),
+  ]);
+  movesComplete.value = true;
+}
 const selectedDateLabel = computed(() => {
   if (!selectedDate.value) return '';
   const year = selectedDate.value.getFullYear();

@@ -7,6 +7,7 @@
       `column-${page.column}`,
       `column-from-end-${page.columnFromEnd}`,
     ]"
+    :data-vc-page-position="page.position"
     ref="pane"
   >
     <CalendarHeader

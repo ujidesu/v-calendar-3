@@ -66,22 +66,25 @@ const {
   movePrev,
   canMoveNext,
   moveNext,
-  canMovePeriodPrev,
-  canMovePeriodNext,
+  canMoveBy,
   movePeriodPrev,
   movePeriodNext,
 } = useCalendar();
 
 const canMovePrev_ = computed(() =>
-  props.periodNavigation ? canMovePeriodPrev.value : canMovePrev.value,
+  props.periodNavigation
+    ? canMoveBy(-1, { position: props.page.position })
+    : canMovePrev.value,
 );
 const canMoveNext_ = computed(() =>
-  props.periodNavigation ? canMovePeriodNext.value : canMoveNext.value,
+  props.periodNavigation
+    ? canMoveBy(1, { position: props.page.position })
+    : canMoveNext.value,
 );
 const movePrev_ = () =>
-  props.periodNavigation ? movePeriodPrev() : movePrev();
+  props.periodNavigation ? movePeriodPrev(props.page.position) : movePrev();
 const moveNext_ = () =>
-  props.periodNavigation ? movePeriodNext() : moveNext();
+  props.periodNavigation ? movePeriodNext(props.page.position) : moveNext();
 
 const navPlacement = computed(() => {
   switch (props.page.titlePosition) {
@@ -122,8 +125,7 @@ const show = computed(() => {
 const gridStyle = computed(() => {
   if (props.periodNavigation && !props.layout) {
     return {
-      gridTemplateColumns:
-        '[prev] auto [title] minmax(0, 1fr) [next] auto',
+      gridTemplateColumns: '[prev] auto [title] minmax(0, 1fr) [next] auto',
     };
   }
   const gridTemplateColumns = layout_.value

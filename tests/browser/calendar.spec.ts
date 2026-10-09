@@ -29,9 +29,10 @@ test('applies layout custom properties without selector overrides', async ({
     'width',
     '31px',
   );
-  await expect(
-    calendar.locator('.id-2023-12-31 .vc-day-content'),
-  ).toHaveCSS('opacity', '0.35');
+  await expect(calendar.locator('.id-2023-12-31 .vc-day-content')).toHaveCSS(
+    'opacity',
+    '0.35',
+  );
   await expect(calendar.locator('.vc-header').first()).toHaveCSS(
     'margin-top',
     '0px',
@@ -61,15 +62,17 @@ test('displays dates from adjacent months in every monthly pane', async ({
   const singlePane = page.locator('#interaction-calendar .vc-pane').first();
   const periodPanes = page.locator('#period-calendar .vc-pane');
 
-  await expect(
-    singlePane.locator('.id-2023-12-31 .vc-day-content'),
-  ).toHaveText('31');
-  await expect(
-    singlePane.locator('.id-2023-12-31 .vc-day-content'),
-  ).toHaveCSS('opacity', '0.6');
-  await expect(
-    singlePane.locator('.id-2024-02-01 .vc-day-content'),
-  ).toHaveCSS('opacity', '0.6');
+  await expect(singlePane.locator('.id-2023-12-31 .vc-day-content')).toHaveText(
+    '31',
+  );
+  await expect(singlePane.locator('.id-2023-12-31 .vc-day-content')).toHaveCSS(
+    'opacity',
+    '0.6',
+  );
+  await expect(singlePane.locator('.id-2024-02-01 .vc-day-content')).toHaveCSS(
+    'opacity',
+    '0.6',
+  );
 
   await expect(
     periodPanes.nth(0).locator('.id-2023-12-31 .vc-day-content'),
@@ -127,13 +130,129 @@ test('renders a two-month period horizontally with per-pane controls', async ({
   await expect(panes.nth(1).locator('.vc-title')).toHaveText('February 2024');
 
   await panes.nth(1).locator('.vc-next').click();
-  await expect(panes.nth(0).locator('.vc-title')).toHaveText('February 2024');
+  await expect(panes.nth(0).locator('.vc-title')).toHaveText('January 2024');
   await expect(panes.nth(1).locator('.vc-title')).toHaveText('March 2024');
 
   await panes.nth(1).locator('.vc-title').click();
   await page.locator('.vc-nav-item[data-id="2024.06"]').click();
+  await expect(panes.nth(0).locator('.vc-title')).toHaveText('January 2024');
+  await expect(panes.nth(1).locator('.vc-title')).toHaveText('June 2024');
+
+  await panes.nth(0).locator('.vc-title').click();
+  await page.locator('.vc-nav-item[data-id="2024.08"]').click();
+  await expect(panes.nth(0).locator('.vc-title')).toHaveText('August 2024');
+  await expect(panes.nth(1).locator('.vc-title')).toHaveText('September 2024');
+
+  await panes.nth(0).locator('.vc-title').click();
+  await page.locator('.vc-nav-title').click();
+  await page.locator('.vc-nav-item[data-id="2025"]').click();
+  await page.locator('.vc-nav-item[data-id="2025.08"]').click();
+  await expect(panes.nth(0).locator('.vc-title')).toHaveText('August 2025');
+  await expect(panes.nth(1).locator('.vc-title')).toHaveText('September 2025');
+
+  await panes.nth(1).locator('.vc-title').click();
+  await page.locator('.vc-nav-title').click();
+  await page.locator('.vc-nav-item[data-id="2024"]').click();
+  await page.locator('.vc-nav-item[data-id="2024.06"]').click();
   await expect(panes.nth(0).locator('.vc-title')).toHaveText('May 2024');
   await expect(panes.nth(1).locator('.vc-title')).toHaveText('June 2024');
+});
+
+test('keeps keyboard navigation inside the focused period pane', async ({
+  page,
+}) => {
+  const panes = page.locator('#period-calendar .vc-pane');
+  await panes.nth(1).locator('.in-month.id-2024-02-15 .vc-day-content').focus();
+  await page.keyboard.press('PageUp');
+
+  await expect(panes.nth(0).locator('.vc-title')).toHaveText('December 2023');
+  await expect(panes.nth(1).locator('.vc-title')).toHaveText('January 2024');
+  await expect(
+    panes.nth(1).locator('.in-month.id-2024-01-15 .vc-day-content'),
+  ).toBeFocused();
+
+  await page.keyboard.press('PageDown');
+  await expect(panes.nth(0).locator('.vc-title')).toHaveText('December 2023');
+  await expect(panes.nth(1).locator('.vc-title')).toHaveText('February 2024');
+  await expect(
+    panes.nth(1).locator('.in-month.id-2024-02-15 .vc-day-content'),
+  ).toBeFocused();
+});
+
+test('routes a swipe to the pane where the gesture began', async ({ page }) => {
+  const panes = page.locator('#period-calendar .vc-pane');
+  const pointer = { pointerType: 'touch', isPrimary: true, screenY: 100 };
+  await panes.nth(1).dispatchEvent('pointerdown', { ...pointer, screenX: 200 });
+  await panes.nth(0).dispatchEvent('pointerup', { ...pointer, screenX: 50 });
+
+  await expect(panes.nth(0).locator('.vc-title')).toHaveText('January 2024');
+  await expect(panes.nth(1).locator('.vc-title')).toHaveText('March 2024');
+});
+
+test('sorts a range selected in reverse click order across period panes', async ({
+  page,
+}) => {
+  const panes = page.locator('#range-period-calendar .vc-pane');
+  await panes.nth(1).locator('.vc-title').click();
+  await page.locator('.vc-nav-item[data-id="2024.06"]').click();
+  await panes.nth(1).locator('.in-month.id-2024-06-15 .vc-day-content').click();
+  await panes.nth(0).locator('.in-month.id-2024-01-10 .vc-day-content').click();
+
+  await expect(page.locator('#selected-range')).toHaveText(
+    '2024-01-10 / 2024-06-15',
+  );
+  await expect(panes.nth(0).locator('.vc-title')).toHaveText('January 2024');
+  await expect(panes.nth(1).locator('.vc-title')).toHaveText('June 2024');
+  await expect(
+    panes.nth(1).locator('.in-month.id-2024-06-15 .vc-highlight').last(),
+  ).toBeVisible();
+  await expect(
+    panes.nth(0).locator('.in-month.id-2024-01-10 .vc-highlight').last(),
+  ).toBeVisible();
+});
+
+test('animates panes separately and settles concurrent navigation calls', async ({
+  page,
+}) => {
+  const calendar = page.locator('#animated-period-calendar');
+  const panes = calendar.locator('.vc-pane-wrapper');
+  await calendar.scrollIntoViewIfNeeded();
+  await page.evaluate(() => {
+    const pane = document.querySelector(
+      '#animated-period-calendar .vc-pane-wrapper:first-child .vc-pane',
+    );
+    (
+      window as typeof window & { stationaryPane?: Element | null }
+    ).stationaryPane = pane;
+  });
+  await panes.nth(1).locator('.vc-next').click();
+  await expect(calendar.locator('[class*="-leave-active"]')).toHaveCount(0);
+  await expect(panes.nth(0).locator('.vc-title')).toHaveText('January 2024');
+  await expect(panes.nth(1).locator('.vc-title')).toHaveText('March 2024');
+  expect(
+    await page.evaluate(() => {
+      const pane = document.querySelector(
+        '#animated-period-calendar .vc-pane-wrapper:first-child .vc-pane',
+      );
+      return (
+        pane ===
+        (window as typeof window & { stationaryPane?: Element | null })
+          .stationaryPane
+      );
+    }),
+  ).toBe(true);
+  await expect(calendar.locator('.vc-pane-container')).not.toHaveClass(
+    /in-transition/,
+  );
+
+  await page.locator('#move-both-panes').click();
+  await expect(page.locator('#moves-complete')).toHaveText('true');
+  await expect(calendar.locator('[class*="-leave-active"]')).toHaveCount(0);
+  await expect(panes.nth(0).locator('.vc-title')).toHaveText('February 2024');
+  await expect(panes.nth(1).locator('.vc-title')).toHaveText('April 2024');
+  await expect(calendar.locator('.vc-pane-container')).not.toHaveClass(
+    /in-transition/,
+  );
 });
 
 test('keeps trimmed period panes at the same week count', async ({ page }) => {
@@ -155,7 +274,10 @@ test('keeps compact period headers inside their panes', async ({ page }) => {
 
   for (let index = 0; index < 2; index += 1) {
     const paneBox = await panes.nth(index).boundingBox();
-    const headerBox = await panes.nth(index).locator('.vc-header').boundingBox();
+    const headerBox = await panes
+      .nth(index)
+      .locator('.vc-header')
+      .boundingBox();
     const prevBox = await panes.nth(index).locator('.vc-prev').boundingBox();
     const nextBox = await panes.nth(index).locator('.vc-next').boundingBox();
 
@@ -205,9 +327,7 @@ test('uses the iframe document theme and cleans up on unmount', async ({
   );
   await expect(iframePopover).toBeVisible();
   await expect(
-    page.locator(
-      'body > .vc-popover-content-wrapper .vc-date-picker-content',
-    ),
+    page.locator('body > .vc-popover-content-wrapper .vc-date-picker-content'),
   ).toHaveCount(0);
 
   await page.locator('#unmount-frame').click();

@@ -24,12 +24,14 @@ export const addHorizontalSwipeHandler = (
   let startY = 0;
   let startTime: number | null = null;
   let isSwiping = false;
+  let startTarget: EventTarget | null = null;
   function pointerStart(event: PointerEvent) {
     if (!event.isPrimary || event.pointerType === 'mouse') return;
     startX = event.screenX;
     startY = event.screenY;
     startTime = Date.now();
     isSwiping = true;
+    startTarget = event.target;
   }
 
   function pointerEnd(event: PointerEvent) {
@@ -43,7 +45,7 @@ export const addHorizontalSwipeHandler = (
         Math.abs(deltaX) >= minHorizontalSwipeDistance &&
         Math.abs(deltaY) <= maxVerticalSwipeDistance
       ) {
-        const arg = { toLeft: false, toRight: false };
+        const arg = { toLeft: false, toRight: false, startTarget };
         if (deltaX < 0) {
           // Swipe to the left
           arg.toLeft = true;

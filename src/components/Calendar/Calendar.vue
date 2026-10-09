@@ -21,7 +21,32 @@
       <div v-if="!isPeriodLayout" class="vc-pane-header-wrapper">
         <CalendarHeader v-if="firstPage" :page="firstPage!" is-lg hide-title />
       </div>
+      <div
+        v-if="isPeriodLayout"
+        class="vc-pane-layout"
+        :style="{ gridTemplateColumns: `repeat(${layoutColumns}, 1fr)` }"
+      >
+        <div v-for="page in pages" :key="page.position" class="vc-pane-wrapper">
+          <Transition
+            :name="`vc-${pageTransitionNames[page.position]}`"
+            @before-enter="onPageTransitionBeforeEnter(page.position)"
+            @after-enter="onPageTransitionAfterEnter(page.position)"
+          >
+            <div
+              :key="`${page.id}-${page.view}-${page.week ?? ''}-${page.day ?? ''}`"
+              class="vc-pane-content"
+            >
+              <CalendarPageProvider :page="page">
+                <CalendarSlot name="page" :page="page">
+                  <CalendarPage />
+                </CalendarSlot>
+              </CalendarPageProvider>
+            </div>
+          </Transition>
+        </div>
+      </div>
       <Transition
+        v-else
         :name="`vc-${transitionName}`"
         @before-enter="onTransitionBeforeEnter"
         @after-enter="onTransitionAfterEnter"
@@ -92,6 +117,16 @@ export default defineComponent({
 }
 
 .vc-pane-layout {
+  display: grid;
+}
+
+.vc-pane-wrapper {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.vc-pane-content {
   display: grid;
 }
 

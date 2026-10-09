@@ -1,3 +1,14 @@
+## 1.2.4 (`v-calendar-3`)
+
+### Bug Fixes
+
+* Navigate each pane independently in the shared two-month period layout,
+  including month/year controls, keyboard navigation, and touch gestures.
+* Keep the left month earlier than the right by adjusting the other pane as soon
+  as their months meet or cross. Block moves that cannot preserve this order
+  within the configured date limits.
+* Preserve chronological range selection and animate each pane independently.
+
 ## 1.2.3 (`v-calendar-3`)
 
 ### Bug Fixes

@@ -28,8 +28,12 @@ By default, the calendar will navigate to the month following the last current d
 
 This default step amount is equal to the number of rows multiplied by the number
 of columns in a given layout. The `rows="2"`, `columns="1"` period layout is the
-exception: each pane has its own header and either header moves the consecutive
-two-month period by one month.
+exception: each pane has its own header, and its arrows move only that pane by
+one month. The month/year picker, keyboard navigation, and touch swipes also
+operate on their own pane. The left month always precedes the right. Moving the
+left to or beyond the right advances the right to the following month; moving
+the right to or before the left moves the left to the preceding month. A move
+is blocked if the other pane cannot follow within the date limits.
 
 <Example centered>
   <VCalendar :rows="2" />
@@ -37,14 +41,15 @@ two-month period by one month.
 
 However, the `step` prop can be used to configure a custom month interval.
 
-For example, instead of moving forward by 2 months in the previous example, we can instead force it move by 1 month.
+For example, in a regular two-column layout, `step="1"` moves the shared set of
+months by one month instead of two. Period-pane arrows always move one month.
 
 <Example centered>
-  <VCalendar :rows="2" :step="1" />
+  <VCalendar :columns="2" :step="1" />
 </Example>
 
 ```html
-<VCalendar :rows="2" :step="1" />
+<VCalendar :columns="2" :step="1" />
 ```
 
 ### Min & Max Dates
@@ -95,6 +100,11 @@ Both `VCalendar` and `VDatePicker` now support the following key commands for na
 ## *Move* Methods
 
 The base calendar component provides the `move` and `moveBy` methods that provide more flexible options not provided by the user interface or keyboard navigation. These methods are asynchronous which can be `await`ed when a transition is specified.
+
+In the two-pane period layout, these methods move only the pane identified by
+`position`, which defaults to `1`. Use `{ position: 2 }` or `{ position: -1 }` to
+target the second pane. `moveBy` calculates its offset from that pane's current
+month. Other layouts retain their shared navigation behavior.
 
 ```ts
 type Move = async (target: MoveTarget, opts: MoveOptions) => Promise<boolean>;

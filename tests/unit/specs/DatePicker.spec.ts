@@ -16,6 +16,54 @@ describe('DatePicker', () => {
   describe(':props', async () => {
     testNavigationProps((ctx: any) => mountDp(ctx));
 
+    it('moves to the range end in the second pane without moving the first', async () => {
+      const dp = mountDp({
+        props: {
+          rows: 2,
+          modelValue: {
+            start: new Date(2024, 0, 10),
+            end: new Date(2024, 11, 20),
+          },
+          modelModifiers: { range: true },
+          initialPage: { year: 2024, month: 1 },
+          transition: 'none',
+        },
+      });
+      await dp.vm.moveToValue('end');
+      expect(dp.findAll('.vc-title').map(title => title.text())).toEqual([
+        'January 2024',
+        'December 2024',
+      ]);
+    });
+
+    it('sorts a range selected in reverse click order across independent panes', async () => {
+      const dp = mountDp({
+        props: {
+          rows: 2,
+          modelValue: null,
+          modelModifiers: { range: true },
+          initialPage: { year: 2024, month: 1 },
+          transition: 'none',
+        },
+      });
+      await dp.vm.move({ year: 2024, month: 6 }, { position: 2 });
+      const panes = dp.findAll('.vc-pane');
+      await panes[1].get('.id-2024-06-15 .vc-day-content').trigger('click');
+      await panes[0].get('.id-2024-01-10 .vc-day-content').trigger('click');
+
+      expectValueEmitted(dp, {
+        start: new Date(2024, 0, 10),
+        end: new Date(2024, 5, 15),
+      });
+      expect(dp.findAll('.vc-title').map(title => title.text())).toEqual([
+        'January 2024',
+        'June 2024',
+      ]);
+      for (const pane of dp.findAll('.vc-pane')) {
+        expect(pane.findAll('.vc-highlight')).not.toHaveLength(0);
+      }
+    });
+
     it(':calendar props - forwards declared calendar props reactively', async () => {
       const dp = mountDp({
         props: {

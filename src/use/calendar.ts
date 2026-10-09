@@ -162,11 +162,14 @@ export function createCalendar(
   const _view = ref(props.view);
   const _pages = ref<Page[]>([]);
   const transitionName = ref('');
+  const pageTransitionNames = ref<Record<number, string>>({});
 
   // #endregion
 
   // Non-reactive util vars
   let transitionPromise: any = null;
+  const pageTransitionPromises = new Map<number, (value: boolean) => void>();
+  const transitioningPages = new Set<number>();
   let removeHandlers: any = null;
   const { handleWatcher, skipWatcher } = createWatcherController();
 
@@ -250,6 +253,30 @@ export function createCalendar(
     }
   };
 
+  const onPageTransitionBeforeEnter = (position: number) => {
+    transitioningPages.add(position);
+    inTransition.value = true;
+    emit('transition-start');
+  };
+
+  const onPageTransitionAfterEnter = (position: number) => {
+    transitioningPages.delete(position);
+    inTransition.value = transitioningPages.size > 0;
+    emit('transition-end');
+    pageTransitionPromises.get(position)?.(true);
+    pageTransitionPromises.delete(position);
+  };
+
+  const getPageIndex = (position = 1) =>
+    position > 0 ? position - 1 : count.value + position;
+
+  const getPagePosition = (target: EventTarget | null) => {
+    const pane = (target as Element | null)?.closest?.(
+      '.vc-pane[data-vc-page-position]',
+    );
+    return Number(pane?.getAttribute('data-vc-page-position')) || 1;
+  };
+
   const addPages = (
     address: PageAddress,
     count: number,
@@ -260,6 +287,22 @@ export function createCalendar(
 
   const getDateAddress = (date: DateSource) => {
     return getPageAddressForDate(date, _view.value, locale.value);
+  };
+
+  const getPeriodPageAdjustment = (target: PageAddress, position = 1) => {
+    const index = getPageIndex(position);
+    const otherIndex = index === 0 ? 1 : 0;
+    const otherPage = _pages.value[otherIndex];
+    if (!otherPage) return null;
+    const staysOrdered =
+      index === 0
+        ? pageIsBeforePage(target, otherPage)
+        : pageIsAfterPage(target, otherPage);
+    if (staysOrdered) return null;
+    return {
+      index: otherIndex,
+      page: addPages(target, index === 0 ? 1 : -1),
+    };
   };
 
   const refreshDisabled = (day: CalendarDay) => {
@@ -314,9 +357,14 @@ export function createCalendar(
 
   const attributeContext = computed(() => {
     const ctx = new DateRangeContext();
+    // Adjacent panes repeat their leading and trailing dates. Sort and deduplicate
+    // them, or repeating attributes will happily paint the same highlight twice.
+    const attributeDays = [
+      ...new Map(days.value.map(day => [day.dayIndex, day])).values(),
+    ].sort((a, b) => a.dayIndex - b.dayIndex);
     attributes.value.forEach(attr => {
       attr.ranges.forEach(range => {
-        ctx.render(attr, range, days.value);
+        ctx.render(attr, range, attributeDays);
       });
     });
     return ctx;
@@ -407,8 +455,12 @@ export function createCalendar(
   };
 
   const refreshPages = (opts: Partial<RefreshOptions> = {}) => {
-    return new Promise((resolve, reject) => {
-      const { position = 1, force = false, transition } = opts;
+    return new Promise<boolean>((resolve, reject) => {
+      const {
+        position = 1,
+        force = false,
+        transition = props.transition,
+      } = opts;
       const page = pageIsValid(opts.page)
         ? opts.page!
         : getDefaultInitialPage();
@@ -416,10 +468,24 @@ export function createCalendar(
         position,
         force,
       });
+      const oldPages = _pages.value;
+      const pageAddresses = Array.from({ length: count.value }, (_, i) =>
+        addPages(fromPage!, i),
+      );
+      if (isPeriodLayout.value && oldPages.length === count.value) {
+        oldPages.forEach(({ day, week, month, year }, i) => {
+          pageAddresses[i] = { day, week, month, year };
+        });
+        if (pageIsValid(opts.page)) {
+          pageAddresses[getPageIndex(position)] = page;
+          const adjustment = getPeriodPageAdjustment(page, position);
+          if (adjustment) pageAddresses[adjustment.index] = adjustment.page;
+        }
+      }
       // Create the new pages
       const pages: Page[] = [];
       for (let i = 0; i < count.value; i++) {
-        const newPage = addPages(fromPage!, i);
+        const newPage = pageAddresses[i];
         const position = i + 1;
         const row = Math.ceil(position / layoutColumns.value);
         const rowFromEnd = layoutRows.value - row + 1;
@@ -451,6 +517,44 @@ export function createCalendar(
           currentPage.viewWeeks = currentPage.weeks.slice(0, weekCount);
         });
       }
+      if (isPeriodLayout.value) {
+        const transitions: Promise<boolean>[] = [];
+        pages.forEach((newPage, i) => {
+          const oldPage = oldPages[i];
+          const changed =
+            oldPage &&
+            (!pageIsEqualToPage(oldPage, newPage) ||
+              oldPage.view !== newPage.view);
+          const name = changed
+            ? getPageTransition(oldPage, newPage, transition)
+            : 'none';
+          if (changed || !oldPage) {
+            pageTransitionNames.value[newPage.position] = name;
+          }
+          if (changed) {
+            // A second move can replace an entering pane before its hook runs.
+            // Settle its caller before registering the replacement transition.
+            pageTransitionPromises.get(newPage.position)?.(true);
+            pageTransitionPromises.delete(newPage.position);
+          }
+          if (changed && name !== 'none') {
+            transitions.push(
+              new Promise(resolve => {
+                pageTransitionPromises.set(newPage.position, resolve);
+              }),
+            );
+          }
+        });
+        _pages.value = pages;
+        Promise.all(transitions).then(() => resolve(true), reject);
+        return;
+      }
+      if (pageTransitionPromises.size || transitioningPages.size) {
+        pageTransitionPromises.forEach(resolve => resolve(true));
+        pageTransitionPromises.clear();
+        transitioningPages.clear();
+        inTransition.value = false;
+      }
       // Assign the transition
       transitionName.value = getPageTransition(
         _pages.value[0],
@@ -471,8 +575,11 @@ export function createCalendar(
     });
   };
 
-  const targetBy = (pages: number) => {
-    const fromPage = firstPage.value ?? getDateAddress(new Date());
+  const targetBy = (pages: number, opts: Partial<MoveOptions> = {}) => {
+    const fromPage =
+      (isPeriodLayout.value
+        ? _pages.value[getPageIndex(opts.position)]
+        : firstPage.value) ?? getDateAddress(new Date());
     return addPages(fromPage, pages);
   };
 
@@ -480,6 +587,19 @@ export function createCalendar(
     const page = pageIsValid(target as PageAddress)
       ? (target as Page)
       : getDateAddress(target as DateSource);
+    if (isPeriodLayout.value) {
+      const index = getPageIndex(opts.position);
+      if (!Number.isInteger(index) || index < 0 || index >= count.value)
+        return false;
+      opts.fromPage = page;
+      opts.toPage = page;
+      const adjustment = getPeriodPageAdjustment(page, opts.position);
+      return (
+        pageIsBetweenPages(page, minPage.value, maxPage.value) &&
+        (!adjustment ||
+          pageIsBetweenPages(adjustment.page, minPage.value, maxPage.value))
+      );
+    }
     // Calculate new page range without adjusting to min/max
     Object.assign(
       opts,
@@ -499,7 +619,7 @@ export function createCalendar(
   };
 
   const canMoveBy = (pages: number, opts: Partial<MoveOptions> = {}) => {
-    return canMove(targetBy(pages), opts);
+    return canMove(targetBy(pages, opts), opts);
   };
 
   const canMovePrev = computed(() => canMoveBy(-step.value));
@@ -508,9 +628,16 @@ export function createCalendar(
 
   const move = async (target: MoveTarget, opts: Partial<MoveOptions> = {}) => {
     // Return if we can't move to this page
-    if (!opts.force && !canMove(target, opts)) return false;
+    const allowed = canMove(target, opts);
+    if (!opts.fromPage || (!opts.force && !allowed)) return false;
     // Move to new `fromPage` if it's different from the current one
-    if (opts.fromPage && !pageIsEqualToPage(opts.fromPage, firstPage.value)) {
+    const currentPage = isPeriodLayout.value
+      ? _pages.value[getPageIndex(opts.position)]
+      : firstPage.value;
+    if (
+      !pageIsEqualToPage(opts.fromPage, currentPage) ||
+      (opts.view && opts.view !== _view.value)
+    ) {
       // Hide nav popover for good measure
       hidePopover({
         id: navPopoverId.value,
@@ -522,19 +649,20 @@ export function createCalendar(
         skipWatcher('view', 10);
         _view.value = opts.view;
       }
-      await refreshPages({
+      const moved = await refreshPages({
         ...opts,
         page: opts.fromPage,
-        position: 1,
+        position: isPeriodLayout.value ? opts.position : 1,
         force: true,
       });
+      if (!moved) return false;
       emit('did-move', _pages.value);
     }
     return true;
   };
 
   const moveBy = (pages: number, opts: Partial<MoveOptions> = {}) => {
-    return move(targetBy(pages), opts);
+    return move(targetBy(pages, opts), opts);
   };
 
   const movePrev = () => {
@@ -549,19 +677,24 @@ export function createCalendar(
 
   const canMovePeriodNext = computed(() => canMoveBy(1));
 
-  const movePeriodPrev = () => {
-    return moveBy(-1);
+  const movePeriodPrev = (position = 1) => {
+    return moveBy(-1, { position });
   };
 
-  const movePeriodNext = () => {
-    return moveBy(1);
+  const movePeriodNext = (position = 1) => {
+    return moveBy(1, { position });
   };
 
-  const tryFocusDate = (date: Date) => {
+  const tryFocusDate = (date: Date, opts: Partial<MoveOptions> = {}) => {
     const inMonth = isMonthly.value ? '.in-month' : '';
     const daySelector = `.id-${locale.value.getDayId(date)}${inMonth}`;
     const selector = `${daySelector}.vc-focusable, ${daySelector} .vc-focusable`;
-    const el = containerRef.value;
+    const el =
+      isPeriodLayout.value && opts.position != null
+        ? containerRef.value?.querySelector(
+            `.vc-pane-content:not([class*="-leave-active"]) .vc-pane[data-vc-page-position="${getPageIndex(opts.position) + 1}"]`,
+          )
+        : containerRef.value;
     if (el) {
       const focusableEl = el.querySelector(selector) as HTMLElement;
       if (focusableEl) {
@@ -573,10 +706,10 @@ export function createCalendar(
   };
 
   const focusDate = async (date: Date, opts: Partial<MoveOptions> = {}) => {
-    if (tryFocusDate(date)) return true;
+    if (tryFocusDate(date, opts)) return true;
     // Move to the given date
     await move(date, opts);
-    return tryFocusDate(date);
+    return tryFocusDate(date, opts);
   };
 
   const onDayClick = (day: CalendarDay, event: MouseEvent) => {
@@ -663,7 +796,10 @@ export function createCalendar(
     }
     if (newDate) {
       event.preventDefault();
-      focusDate(newDate).catch();
+      const opts = isPeriodLayout.value
+        ? { position: getPagePosition(event.target) }
+        : {};
+      focusDate(newDate, opts).catch();
     }
   };
 
@@ -696,7 +832,13 @@ export function createCalendar(
       // Add swipe handler to move to next and previous pages
       removeHandlers = addHorizontalSwipeHandler(
         containerRef.value,
-        ({ toLeft = false, toRight = false }) => {
+        ({ toLeft = false, toRight = false, startTarget = null }) => {
+          if (isPeriodLayout.value) {
+            const position = getPagePosition(startTarget);
+            if (toLeft) movePeriodNext(position);
+            else if (toRight) movePeriodPrev(position);
+            return;
+          }
           if (toLeft) {
             moveNext();
           } else if (toRight) {
@@ -711,6 +853,8 @@ export function createCalendar(
   // Unmounted
   onUnmounted(() => {
     _pages.value = [];
+    pageTransitionPromises.forEach(resolve => resolve(false));
+    pageTransitionPromises.clear();
     if (removeHandlers) removeHandlers();
   });
 
@@ -772,6 +916,7 @@ export function createCalendar(
     view: _view,
     pages: _pages,
     transitionName,
+    pageTransitionNames,
     theme,
     color,
     displayMode,
@@ -813,6 +958,8 @@ export function createCalendar(
     movePeriodNext,
     onTransitionBeforeEnter,
     onTransitionAfterEnter,
+    onPageTransitionBeforeEnter,
+    onPageTransitionAfterEnter,
     tryFocusDate,
     focusDate,
     onKeydown,

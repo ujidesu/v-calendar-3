@@ -4,7 +4,7 @@ A maintained Vue 3 calendar and date picker with TypeScript declarations,
 timezone support, keyboard navigation, touch interaction, and responsive theme
 handling.
 
-Current version: `1.2.3`
+Current version: `1.2.4`
 
 ## Features
 
@@ -153,10 +153,16 @@ ranges and the `mode` prop when time selection is required.
 
 `rows="2"` with the default `columns="1"` is the two-month period layout. It
 renders both months horizontally with a complete navigation header and a
-month/year picker on each pane. The displayed months remain consecutive, and
-each pane includes muted leading and trailing dates from adjacent months so its
+month/year picker on each pane. The months start consecutively, then each pane
+navigates independently using its arrows, month/year picker, keyboard, or touch
+swipes. The left month always precedes the right. If navigation would make the
+months equal or reverse their order, the other pane follows to the immediately
+adjacent month. A move is blocked if that adjustment would exceed the date limits.
+Range selection still sorts the selected dates chronologically. Each pane
+includes muted leading and trailing dates from adjacent months so its
 week rows are complete. With `trim-weeks`, both period panes are balanced to the
-larger visible week count.
+larger visible week count. Programmatic `move` and `moveBy` calls target the
+first pane by default; use `{ position: 2 }` or `{ position: -1 }` for the second.
 
 The `string` and `number` model modifiers are also supported. Numeric values use
 JavaScript timestamp milliseconds.
